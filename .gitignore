@@ -1,0 +1,14 @@
+.env
+# Mantener el archivo real fuera de Git; usar solo como configuración local.
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.tmp
+*.swp
+*.bak
+outputs/*
+!outputs/.gitkeep
