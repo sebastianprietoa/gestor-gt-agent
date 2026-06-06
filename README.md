@@ -22,7 +22,6 @@ Notion + OpenAI + reporte local + publicación opcional en Teams.
 ## Requisitos
 
 - Python 3.11+
-- `python-dotenv`
 - `requests`
 - `openai`
 - `pytest`
@@ -73,6 +72,22 @@ Si necesitas descubrir bases accesibles:
 ```bash
 python scripts/find_notion_databases.py
 ```
+
+## Compatibilidad con esquema importado de Notion
+
+La base importada `Proyectos GTK` puede usar nombres de columnas distintos al esquema ideal.
+El parser soporta ambos formatos y reconoce alias como:
+
+- `🙂 Clientes GTK` para `cliente`
+- `Área` y `Área 1` para `tipo_proyecto`
+- `Encargado` y `Encargado 1` para `responsable`
+- `Estado` para `estado`
+- `Timeline` y `Fecha de Ejecución` para `fecha_entrega`
+- `Detalle` para `proximo_hito`
+- `Link carpeta` para `link_carpeta`
+- `Checkbox` y `Checkbox 1` para `pendiente_cliente`
+
+Si una columna no existe, el flujo no falla y deja el valor vacío.
 
 ## Verificar configuración
 
@@ -179,3 +194,4 @@ outputs/reporte_semanal.txt
 2. OneDrive/SharePoint para validación documental.
 3. Microsoft Graph para integración robusta.
 4. Automatización semanal programada.
+

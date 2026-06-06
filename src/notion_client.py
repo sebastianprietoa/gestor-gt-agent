@@ -11,12 +11,39 @@ from src.models import Project
 from src.risk import suggest_risk
 
 
+FIELD_ALIASES: dict[str, list[str]] = {
+    "cliente": ["Cliente", "🙂 Clientes GTK"],
+    "proyecto": ["Proyecto"],
+    "tipo_proyecto": ["Tipo de proyecto", "Área", "Área 1"],
+    "responsable": ["Responsable", "Encargado", "Encargado 1"],
+    "estado": ["Estado proyecto", "Estado"],
+    "fecha_entrega": ["Fecha entrega", "Timeline", "Fecha de Ejecución"],
+    "riesgo": ["Riesgo"],
+    "proximo_hito": ["Próximo hito", "Detalle"],
+    "fecha_proximo_hito": ["Fecha próximo hito"],
+    "pendiente_cliente": ["Pendiente cliente", "Checkbox", "Checkbox 1"],
+    "pendiente_interno": ["Pendiente interno"],
+    "link_carpeta": ["Link carpeta OneDrive/Teams", "Link carpeta"],
+    "ultima_actualizacion": ["Última actualización"],
+}
+
+
 def _property_data(page: dict, name: str) -> dict | None:
     """Obtiene una propiedad de Notion si existe."""
 
     properties = page.get("properties", {})
     value = properties.get(name)
     return value if isinstance(value, dict) else None
+
+
+def get_first_property(page: dict, aliases: list[str]) -> dict | None:
+    """Devuelve la primera propiedad existente entre varios alias."""
+
+    for alias in aliases:
+        property_data = _property_data(page, alias)
+        if property_data is not None:
+            return property_data
+    return None
 
 
 def _title_value(property_data: dict | None) -> str:
@@ -32,7 +59,11 @@ def _rich_text_value(property_data: dict | None) -> str:
 
     if not property_data:
         return ""
-    return "".join(part.get("plain_text", "") for part in property_data.get("rich_text", [])).strip()
+    for key in ("rich_text", "text"):
+        parts = property_data.get(key, [])
+        if isinstance(parts, list) and parts:
+            return "".join(part.get("plain_text", "") for part in parts).strip()
+    return ""
 
 
 def _select_like_value(property_data: dict | None) -> str:
@@ -101,23 +132,52 @@ def _checkbox_value(property_data: dict | None) -> bool:
     return bool(property_data.get("checkbox", False))
 
 
+def _property_value(property_data: dict | None, field_name: str) -> str | bool:
+    """Extrae el valor más útil según el tipo de propiedad."""
+
+    if field_name in {"pendiente_cliente", "pendiente_interno"}:
+        return _checkbox_value(property_data)
+    if field_name == "fecha_entrega" or field_name == "fecha_proximo_hito" or field_name == "ultima_actualizacion":
+        return _date_value(property_data)
+    if field_name in {"cliente", "proyecto"}:
+        return _title_value(property_data)
+    if field_name == "responsable":
+        return _people_value(property_data)
+    if field_name == "link_carpeta":
+        return _url_value(property_data)
+    if field_name in {"tipo_proyecto", "estado", "riesgo"}:
+        return _select_like_value(property_data)
+    if field_name == "proximo_hito":
+        return _rich_text_value(property_data)
+    return ""
+
+
 def extract_project_from_page(page: dict) -> dict:
     """Normaliza una página de Notion al formato interno del proyecto."""
 
+    resolved_properties = {
+        field_name: get_first_property(page, aliases)
+        for field_name, aliases in FIELD_ALIASES.items()
+    }
+
     project = Project(
-        cliente=_title_value(_property_data(page, "Cliente")),
-        proyecto=_title_value(_property_data(page, "Proyecto")),
-        tipo_proyecto=_select_like_value(_property_data(page, "Tipo de proyecto")),
-        responsable=_people_value(_property_data(page, "Responsable")),
-        estado=_select_like_value(_property_data(page, "Estado proyecto")),
-        fecha_entrega=_date_value(_property_data(page, "Fecha entrega")),
-        riesgo=_select_like_value(_property_data(page, "Riesgo")),
-        proximo_hito=_rich_text_value(_property_data(page, "Próximo hito")),
-        fecha_proximo_hito=_date_value(_property_data(page, "Fecha próximo hito")),
-        pendiente_cliente=_checkbox_value(_property_data(page, "Pendiente cliente")),
-        pendiente_interno=_checkbox_value(_property_data(page, "Pendiente interno")),
-        link_carpeta=_url_value(_property_data(page, "Link carpeta OneDrive/Teams")),
-        ultima_actualizacion=_date_value(_property_data(page, "Última actualización")),
+        cliente=_property_value(resolved_properties["cliente"], "cliente"),
+        proyecto=_property_value(resolved_properties["proyecto"], "proyecto"),
+        tipo_proyecto=_property_value(resolved_properties["tipo_proyecto"], "tipo_proyecto"),
+        responsable=_property_value(resolved_properties["responsable"], "responsable"),
+        estado=_property_value(resolved_properties["estado"], "estado"),
+        fecha_entrega=_property_value(resolved_properties["fecha_entrega"], "fecha_entrega"),
+        riesgo=_property_value(resolved_properties["riesgo"], "riesgo"),
+        proximo_hito=_property_value(resolved_properties["proximo_hito"], "proximo_hito"),
+        fecha_proximo_hito=_property_value(
+            resolved_properties["fecha_proximo_hito"], "fecha_proximo_hito"
+        ),
+        pendiente_cliente=_property_value(resolved_properties["pendiente_cliente"], "pendiente_cliente"),
+        pendiente_interno=_property_value(resolved_properties["pendiente_interno"], "pendiente_interno"),
+        link_carpeta=_property_value(resolved_properties["link_carpeta"], "link_carpeta"),
+        ultima_actualizacion=_property_value(
+            resolved_properties["ultima_actualizacion"], "ultima_actualizacion"
+        ),
         url=page.get("url", "") or "",
     )
     data = project.to_dict()
@@ -171,4 +231,3 @@ def query_notion_database() -> list[dict]:
         payload["start_cursor"] = data.get("next_cursor")
 
     return projects
-
