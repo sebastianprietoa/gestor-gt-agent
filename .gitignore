@@ -1,5 +1,4 @@
 .env
-# Mantener el archivo real fuera de Git; usar solo como configuración local.
 .venv/
 __pycache__/
 .pytest_cache/
@@ -12,3 +11,4 @@ __pycache__/
 *.bak
 outputs/*
 !outputs/.gitkeep
+*.csv

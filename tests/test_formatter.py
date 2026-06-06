@@ -12,7 +12,8 @@ def test_generate_basic_report_detects_high_risk_projects():
             "proyecto": "Proyecto A",
             "cliente": "Cliente 1",
             "riesgo": "Alto",
-            "estado_proyecto": "En curso",
+            "estado": "En curso",
+            "fecha_entrega": "2026-06-01",
             "pendiente_cliente": False,
             "pendiente_interno": False,
         }
@@ -22,13 +23,14 @@ def test_generate_basic_report_detects_high_risk_projects():
     assert "riesgo alto o crítico" in report.lower()
 
 
-def test_generate_basic_report_includes_client_pending():
+def test_generate_basic_report_detects_client_pending():
     projects = [
         {
             "proyecto": "Proyecto B",
             "cliente": "Cliente 2",
             "riesgo": "Bajo",
-            "estado_proyecto": "En curso",
+            "estado": "En curso",
+            "fecha_entrega": "2026-06-01",
             "pendiente_cliente": True,
             "pendiente_interno": False,
         }
@@ -38,13 +40,14 @@ def test_generate_basic_report_includes_client_pending():
     assert "Proyecto B" in report
 
 
-def test_generate_basic_report_includes_internal_pending():
+def test_generate_basic_report_detects_internal_pending():
     projects = [
         {
             "proyecto": "Proyecto C",
             "cliente": "Cliente 3",
-            "riesgo": "Medio",
-            "estado_proyecto": "Bloqueado",
+            "riesgo": "Bajo",
+            "estado": "Bloqueado",
+            "fecha_entrega": "2026-06-01",
             "pendiente_cliente": False,
             "pendiente_interno": True,
         }
@@ -52,3 +55,26 @@ def test_generate_basic_report_includes_internal_pending():
     report = generate_basic_report(projects)
     assert "pendiente interno" in report.lower()
     assert "Proyecto C" in report
+
+
+def test_generate_basic_report_detects_overdue_and_due_soon():
+    report = generate_basic_report(
+        [
+            {
+                "proyecto": "Vencido",
+                "cliente": "Cliente 4",
+                "estado": "En curso",
+                "fecha_entrega": "2000-01-01",
+            },
+            {
+                "proyecto": "Próximo",
+                "cliente": "Cliente 5",
+                "estado": "En curso",
+                "fecha_entrega": "2999-01-01",
+            },
+        ],
+        days_threshold=365000,
+    )
+    assert "entrega vencida" in report.lower()
+    assert "próximos a vencer" in report.lower()
+

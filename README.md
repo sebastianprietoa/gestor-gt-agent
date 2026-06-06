@@ -1,18 +1,31 @@
 # Gestor GT Agent
 
-`Gestor GT Agent` es la base inicial de un agente interno de Greenticket para leer proyectos desde Notion y generar un reporte semanal en texto.
+`Gestor GT Agent` es un MVP para Greenticket que lee proyectos desde Notion, los normaliza y genera un reporte semanal con IA o un respaldo básico local.
 
-Este MVP inicial:
-- carga variables desde `.env`;
-- consulta la base de datos de Notion `Proyectos GTK`;
-- extrae campos relevantes por proyecto;
-- genera un reporte estructurado;
-- guarda el resultado en `outputs/reporte_semanal.txt`.
+## Fase actual
+
+Notion + OpenAI + reporte local + publicación opcional en Teams.
+
+## Arquitectura actual
+
+- `src/config.py`: carga y valida configuración.
+- `src/models.py`: modelo interno de proyecto.
+- `src/risk.py`: sugerencia de riesgo según reglas simples.
+- `src/notion_client.py`: consulta la base de datos de Notion y normaliza proyectos.
+- `src/formatter.py`: crea reportes básicos y guarda archivos.
+- `src/agent.py`: genera el reporte con OpenAI o fallback.
+- `src/teams_client.py`: publicación opcional en Teams con webhook.
+- `src/main.py`: orquesta el flujo y soporta `--check`.
+- `scripts/find_notion_databases.py`: lista bases accesibles por la integración.
+- `scripts/run_weekly_report.py`: acceso rápido para correr el reporte semanal.
 
 ## Requisitos
 
-- Python 3.11 o superior
-- Acceso a una base de datos de Notion
+- Python 3.11+
+- `python-dotenv`
+- `requests`
+- `openai`
+- `pytest`
 
 ## Crear entorno virtual
 
@@ -20,7 +33,7 @@ Este MVP inicial:
 python -m venv .venv
 ```
 
-Activar en Windows PowerShell:
+En Windows PowerShell:
 
 ```bash
 .venv\Scripts\Activate.ps1
@@ -34,17 +47,32 @@ pip install -r requirements.txt
 
 ## Configurar `.env`
 
-Copia `.env.example` a `.env` y completa los valores requeridos.
-
-Variables esperadas:
+Copia `.env.example` a `.env` y completa:
 
 - `OPENAI_API_KEY`
 - `OPENAI_MODEL`
 - `NOTION_TOKEN`
 - `NOTION_DATABASE_ID`
 - `NOTION_VERSION`
+- `TEAMS_WEBHOOK_URL` si vas a publicar en Teams
 
-Si no existe `OPENAI_API_KEY`, el proyecto genera un reporte básico sin IA para probar el flujo local.
+Valores por defecto:
+
+- `OPENAI_MODEL=gpt-5.5`
+- `NOTION_VERSION=2022-06-28`
+
+## Crear la integración de Notion
+
+1. Crea una integración interna en Notion.
+2. Copia su token en `NOTION_TOKEN`.
+3. Comparte la base `Proyectos GTK` con esa integración.
+4. Obtén el `NOTION_DATABASE_ID` desde la URL de la base.
+
+Si necesitas descubrir bases accesibles:
+
+```bash
+python scripts/find_notion_databases.py
+```
 
 ## Verificar configuración
 
@@ -52,43 +80,102 @@ Si no existe `OPENAI_API_KEY`, el proyecto genera un reporte básico sin IA para
 python -m src.main --check
 ```
 
-Este comando valida la configuración de Notion y confirma si OpenAI está disponible cuando existe `OPENAI_API_KEY`.
+Este modo valida:
 
-## Ejecutar el MVP
+- existencia de `.env`;
+- variables requeridas;
+- configuración de Notion;
+- configuración de OpenAI si hay API key;
+- existencia del prompt;
+- carpeta de salida.
+
+## Generar reporte
 
 ```bash
-python -m src.main
+python -m src.main --output outputs/reporte_semanal.txt
+```
+
+Reporte sin IA:
+
+```bash
+python -m src.main --no-ai
+```
+
+Enviar a Teams:
+
+```bash
+python -m src.main --send-teams
+```
+
+Ajustar el umbral de próximos vencimientos:
+
+```bash
+python -m src.main --days-threshold 14
+```
+
+Acceso rápido semanal:
+
+```bash
+python scripts/run_weekly_report.py
+```
+
+## Comandos para visualizar
+
+Ver estructura del proyecto:
+
+```bash
+Get-ChildItem -Recurse -File
+```
+
+Ver el reporte generado:
+
+```bash
+Get-Content outputs/reporte_semanal.txt
+```
+
+Ver configuración sin generar reporte:
+
+```bash
+python -m src.main --check
+```
+
+Ver las bases de datos de Notion accesibles:
+
+```bash
+python scripts/find_notion_databases.py
+```
+
+Ver el estado de los archivos en Git:
+
+```bash
+git status --short
+```
+
+## Probar sin publicar realmente
+
+Usa `--no-ai` para evitar OpenAI, o deja `TEAMS_WEBHOOK_URL` vacío para que el envío a Teams se omita sin fallar.
+
+## Advertencia de seguridad
+
+No compartas webhooks reales ni tokens en chats, capturas o archivos versionados. Mantén `.env` solo en local.
+
+## Ejecutar tests
+
+```bash
+pytest
 ```
 
 ## Salida esperada
 
-Al finalizar, el script crea o actualiza:
+El reporte final se guarda en:
 
 ```text
 outputs/reporte_semanal.txt
 ```
 
-Y muestra un mensaje similar a:
+## Próximas fases
 
-```text
-Se leyeron X proyectos desde Notion.
-Reporte generado correctamente en outputs/reporte_semanal.txt
-```
-
-## Estructura principal
-
-- `src/notion_client.py`: conexión y extracción de datos desde Notion.
-- `src/formatter.py`: formateo y reporte básico en texto.
-- `src/agent.py`: generación del reporte con OpenAI o fallback local.
-- `src/main.py`: punto de entrada del MVP.
-
-## Próximas integraciones
-
-Este repositorio queda preparado para futuras conexiones con:
-
-- Microsoft Teams
-- Outlook
-- OneDrive
-
-Por ahora, esas integraciones no se implementan todavía.
-
+1. Outlook para correos y calendario.
+2. OneDrive/SharePoint para validación documental.
+3. Microsoft Graph para integración robusta.
+4. Automatización semanal programada.
